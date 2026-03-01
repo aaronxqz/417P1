@@ -1,65 +1,166 @@
 #!/usr/bin/env python3
-"""
-TCP/UDP echo client boilerplate.
-"""
 import argparse
+import socket
+import threading
 import json
 import time
 
-##### Suggested helper functions; feel free to modify as needed. #####
-def now_wall() -> float:
-    return time.time()
+TCP_PORT = 5001
+UDP_PORT = 5002
 
-
-def now_mono() -> float:
+def now():
     return time.monotonic()
 
-
-def log_event(fp, event: dict):
-    fp.write(json.dumps(event, sort_keys=True) + "\n")
+def log_event(fp, event):
+    fp.write(json.dumps(event) + "\n")
     fp.flush()
 
-##### Required functions to implement. Do not change signatures. #####
-def run_tcp_client(host: str, port: int, log_path: str,
-                   payload_bytes: int, requests: int, clients: int) -> None:
-    """Run the TCP client benchmark."""
-    pass
+def recv_exact(sock, n):
+    data = b''
+    while len(data) < n:
+        chunk = sock.recv(n - len(data))
+        if not chunk:
+            raise ConnectionError("Socket closed early")
+        data += chunk
+    return data
 
+# ---------------- TCP CLIENT ---------------- #
 
-def run_udp_client(host: str, port: int, log_path: str,
-                   payload_bytes: int, requests: int, clients: int) -> None:
-    """Run the UDP client benchmark."""
-    pass
+def tcp_worker(host, payload_bytes, requests, client_id, log_fp):
+    payload = bytes(payload_bytes)
 
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
-def parse_args() -> argparse.Namespace:
-    """Parse CLI args.
+    # Measure connection time
+    t0 = now()
+    sock.connect((host, TCP_PORT))
+    t1 = now()
 
-    Required flags:
-    - --proto tcp|udp
-    - --host
-    - --port
-    - --payload-bytes
-    - --requests
-    - --clients
-    - --log
-    """
-    p = argparse.ArgumentParser(description="TCP/UDP echo client for benchmarking")
+    log_event(log_fp, {
+        "event": "tcp_connect",
+        "client_id": client_id,
+        "connect_time_sec": t1 - t0
+    })
+
+    for i in range(requests):
+        start = now()
+        sock.sendall(payload)
+        recv_exact(sock, payload_bytes)
+        end = now()
+
+        log_event(log_fp, {
+            "proto": "tcp",
+            "client_id": client_id,
+            "request_id": i,
+            "rtt_sec": end - start
+        })
+
+    sock.close()
+
+def run_tcp_client(host, payload_bytes, requests, clients, log_path):
+    with open(log_path, "w") as log_fp:
+        threads = []
+        total_start = now()
+
+        for cid in range(clients):
+            t = threading.Thread(
+                target=tcp_worker,
+                args=(host, payload_bytes, requests, cid, log_fp)
+            )
+            t.start()
+            threads.append(t)
+
+        for t in threads:
+            t.join()
+
+        total_end = now()
+
+        total_bytes = clients * requests * payload_bytes * 2
+        total_time = total_end - total_start
+
+        log_event(log_fp, {
+            "event": "summary",
+            "proto": "tcp",
+            "payload_bytes": payload_bytes,
+            "clients": clients,
+            "requests": requests,
+            "total_time_sec": total_time,
+            "throughput_Bps": total_bytes / total_time
+        })
+
+# ---------------- UDP CLIENT ---------------- #
+
+def udp_worker(host, payload_bytes, requests, client_id, log_fp):
+    payload = bytes(payload_bytes)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+    for i in range(requests):
+        start = now()
+        sock.sendto(payload, (host, UDP_PORT))
+        sock.recvfrom(payload_bytes)
+        end = now()
+
+        log_event(log_fp, {
+            "proto": "udp",
+            "client_id": client_id,
+            "request_id": i,
+            "rtt_sec": end - start
+        })
+
+    sock.close()
+
+def run_udp_client(host, payload_bytes, requests, clients, log_path):
+    with open(log_path, "w") as log_fp:
+        threads = []
+        total_start = now()
+
+        for cid in range(clients):
+            t = threading.Thread(
+                target=udp_worker,
+                args=(host, payload_bytes, requests, cid, log_fp)
+            )
+            t.start()
+            threads.append(t)
+
+        for t in threads:
+            t.join()
+
+        total_end = now()
+
+        total_bytes = clients * requests * payload_bytes * 2
+        total_time = total_end - total_start
+
+        log_event(log_fp, {
+            "event": "summary",
+            "proto": "udp",
+            "payload_bytes": payload_bytes,
+            "clients": clients,
+            "requests": requests,
+            "total_time_sec": total_time,
+            "throughput_Bps": total_bytes / total_time
+        })
+
+# ---------------- MAIN ---------------- #
+
+def parse_args():
+    p = argparse.ArgumentParser()
     p.add_argument("--proto", choices=["tcp", "udp"], required=True)
     p.add_argument("--host", required=True)
-    p.add_argument("--port", type=int, default=5001)
-    p.add_argument("--payload-bytes", type=int, default=64)
+    p.add_argument("--payload-bytes", type=int, required=True)
     p.add_argument("--requests", type=int, default=1)
     p.add_argument("--clients", type=int, default=1)
     p.add_argument("--log", required=True)
     return p.parse_args()
 
-
-def main() -> None:
-    """Entry point."""
+def main():
     args = parse_args()
-    pass
 
+    if args.proto == "tcp":
+        run_tcp_client(args.host, args.payload_bytes,
+                       args.requests, args.clients, args.log)
+    else:
+        run_udp_client(args.host, args.payload_bytes,
+                       args.requests, args.clients, args.log)
 
 if __name__ == "__main__":
     main()

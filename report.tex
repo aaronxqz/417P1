@@ -1,0 +1,166 @@
+\documentclass[11pt]{article}
+
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{geometry}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\geometry{margin=1in}
+
+\title{CS417 Project 1: Analyzing Performance: TCP vs UDP}
+\author{Aaron Gai \\ NetID: sg2088}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction}
+
+This project evaluates the performance differences between TCP and UDP under varying workload conditions. The evaluation focuses on:
+
+\begin{itemize}
+    \item Throughput
+    \item Completion time
+    \item Round-trip time (RTT)
+    \item Impact of payload size
+    \item Impact of concurrency level
+\end{itemize}
+
+\section{Experimental Setup}
+
+\subsection{Environment}
+
+Experiments were conducted using two separate machines: ilab3 (client) & ilab4 (server). 
+\begin{itemize}
+    \item TCP server running on port 5001 on ilab4
+    \item UDP server running on port 5002 on ilab4
+\end{itemize}
+
+\subsection{Workload}
+
+\begin{itemize}
+    \item Payload sizes: 64, 512, 1024, 4096, 8192 bytes
+    \item Number of clients: 1, 10, 100
+    \item Requests per client: 100
+\end{itemize}
+
+\subsection{Metrics Collected}
+
+\begin{itemize}
+    \item Round-trip time
+    \item Total completion time
+    \item Throughput
+\end{itemize}
+
+Throughput is computed as:
+
+\[
+\text{Throughput} =
+\frac{2 \times \text{payload} \times \text{requests} \times \text{clients}}
+{\text{total time}}
+\]
+
+\section{Results}
+
+\subsection{Throughput vs Payload Size}
+
+\subsubsection{Clients = 1}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{plots/throughput_clients_1.png}
+    \caption{Throughput vs Payload Size (Clients = 1)}
+\end{figure}
+
+\subsubsection{Clients = 10}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{plots/throughput_clients_10.png}
+    \caption{Throughput vs Payload Size (Clients = 10)}
+\end{figure}
+
+\subsubsection{Clients = 100}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{plots/throughput_clients_100.png}
+    \caption{Throughput vs Payload Size (Clients = 100)}
+\end{figure}
+
+\subsection{Completion Time vs Payload Size}
+
+\subsubsection{Clients = 1}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{plots/time_clients_1.png}
+    \caption{Completion Time vs Payload Size (Clients = 1)}
+\end{figure}
+
+\subsubsection{Clients = 10}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{plots/time_clients_10.png}
+    \caption{Completion Time vs Payload Size (Clients = 10)}
+\end{figure}
+
+\subsubsection{Clients = 100}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{plots/time_clients_100.png}
+    \caption{Completion Time vs Payload Size (Clients = 100)}
+\end{figure}
+
+\subsection{Average Latency (RTT)}
+
+\subsubsection{Clients = 1}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{plots/latency_clients_1.png}
+    \caption{Average RTT Comparison (Clients = 1)}
+\end{figure}
+
+\subsubsection{Clients = 10}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{plots/latency_clients_10.png}
+    \caption{Average RTT Comparison (Clients = 10)}
+\end{figure}
+
+\subsubsection{Clients = 100}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{plots/latency_clients_100.png}
+    \caption{Average RTT Comparison (Clients = 100)}
+\end{figure}
+
+\section{Analysis}
+
+\subsection{Throughput Behavior}
+
+Throughput generally increases with payload size for both protocols. For smaller payload sizes, UDP tends to outperform TCP due to lower protocol overhead. As payload size increases, the performance gap narrows since TCP overhead becomes amortized across larger data transfers.
+
+Under higher concurrency levels (10 and 100 clients), TCP demonstrates more stable throughput due to congestion control mechanisms.
+
+\subsection{Completion Time}
+
+Completion time increases with payload size. TCP completion time increases more significantly under high concurrency due to congestion window adjustments and acknowledgment processing.
+
+UDP completion time grows more linearly but may suffer from packet loss under extreme load conditions.
+
+\subsection{Latency}
+
+UDP consistently exhibits lower average RTT because it avoids connection establishment and acknowledgment mechanisms.
+
+TCP RTT increases with concurrency due to congestion control and queueing delays.
+
+\end{document}
